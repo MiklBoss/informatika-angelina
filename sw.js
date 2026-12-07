@@ -1,12 +1,5 @@
-const CACHE = 'informatika-angelina-pages-v1';
-const BASE = new URL('./', self.location.href);
-const FILES = ['./', './index.html', './Angelina_Informatik_5_offline.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
-self.addEventListener('install', event => {event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)));});
-self.addEventListener('activate', event => {event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('informatika-angelina-pages-') && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim()));});
-self.addEventListener('fetch', event => {
- const url = new URL(event.request.url);
- if (event.request.method !== 'GET' || url.origin !== BASE.origin || !url.pathname.startsWith(BASE.pathname)) return;
- if (event.request.mode === 'navigate') {
-  event.respondWith(fetch(event.request).then(response => {if(response.ok){const copy=response.clone();event.waitUntil(caches.open(CACHE).then(cache=>cache.put(event.request,copy)));}return response;}).catch(async () => (await caches.match(event.request)) || caches.match(new URL('index.html',BASE))));
- } else {event.respondWith(caches.match(event.request).then(cached=>cached || fetch(event.request)));}
-});
+const CACHE="informatika-angelina-family-1b53e0ff6884",PREFIX="informatika-angelina-family-",ASSETS=["./", "./Angelina_Informatik_5_offline.html", "./family-adapter.js", "./family-learning.js", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png"];
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS))));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const n of await caches.keys())if(n.startsWith(PREFIX)&&n!==CACHE)await caches.delete(n);await self.clients.claim();})()));
+self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==self.location.origin||!u.href.startsWith(self.registration.scope))return;
+e.respondWith((async()=>{const c=await caches.open(CACHE);if(r.mode==='navigate'){try{const x=await fetch(r);if(x.ok)return x;}catch{}return c.match('./index.html');}return await c.match(r)||fetch(r);})());});
