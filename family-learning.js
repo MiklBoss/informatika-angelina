@@ -123,10 +123,12 @@
     }catch(error){output.textContent=error.message;}finally{start.disabled=false;}};
   }
   async function init(){
-    panel=document.createElement('aside');panel.className='family-learning-panel';panel.style.cssText='max-width:970px;margin:12px auto;padding:16px;border:1px solid #718b8a;border-radius:14px;background:#edf3e8;color:#16383a;font:16px/1.5 system-ui';
+    const shell=document.createElement('aside');shell.className='family-learning-profile';shell.style.cssText='max-width:970px;margin:8px auto;color:#41515d;font:16px/1.5 system-ui';
+    const disclosure=document.createElement('details');disclosure.innerHTML='<summary style="cursor:pointer;padding:6px 10px">Familienprofil</summary>';
+    panel=document.createElement('div');panel.className='family-learning-panel';panel.style.cssText='padding:14px;border:1px solid #d5dce1;border-radius:10px;background:#fff;color:#263842';
     panel.innerHTML='<strong></strong><p data-auto>Automatische Synchronisierung: Ergebnisse werden nach jeder abgeschlossenen Lektion selbstständig gesendet. Offline bleiben sie gespeichert und werden beim nächsten Öffnen mit Internet übertragen. Du musst nichts drücken.</p><p data-status role="status" aria-live="polite"></p><p data-xp></p><details><summary>Familienprofil verbinden · für Eltern</summary><p>Verwende den einmaligen Code aus der Elternseite. Der Code gilt nur für dieses Kind und dieses Fach.</p><form><label>Verbindungscode <input name="code" required autocomplete="off" autocapitalize="off" spellcheck="false"></label> <button>Verbinden</button></form><p data-error role="alert"></p><p>Ergebnisse bleiben auch offline auf diesem Gerät. Vor dem Löschen von Browserdaten bitte die automatische Übertragung abwarten.</p><button type="button" data-sync>Übertragung erneut versuchen · für Eltern</button> <button type="button" data-export>Ergebnisse und Lernstand sichern</button></details>';
     panel.querySelector('strong').textContent='Familienprofil: '+c.child_name+' · '+c.name;
-    (document.querySelector('main')||document.body).prepend(panel);notice=panel.querySelector('[data-status]');
+    disclosure.append(panel);shell.append(disclosure);(document.querySelector('main')||document.body).prepend(shell);notice=panel.querySelector('[data-status]');
     for(const registration of masteryRegistrations)renderMastery(registration);
     panel.querySelector('form').onsubmit=async event=>{event.preventDefault();const form=event.currentTarget,button=form.querySelector('button');button.disabled=true;
       try{const paired=await api('v1/pair',{code:form.elements.code.value.trim()},{url:server});
