@@ -4,7 +4,7 @@
   const c=window.FAMILY_LEARNING_APP;
   if(!c||!c.app_id||!c.child_id)throw Error('Missing learning app configuration');
   const database='family-learning-'+c.app_id+'-v1', server='https://206.189.13.109.sslip.io/learning';
-  let connection=null,flight=null,panel,notice,writeError=false;
+  let connection=null,flight=null,panel,notice,writeError=false,syncAgain=false;
   const opened=new Promise((resolve,reject)=>{
     const r=indexedDB.open(database,1);
     r.onupgradeneeded=()=>{r.result.createObjectStore('events',{keyPath:'event_id'});r.result.createObjectStore('settings');};
@@ -63,7 +63,19 @@
     }
     await refresh();await status();
   }
-  function flush(){if(!flight)flight=sendPending().catch(()=>{writeError=true;status();}).finally(()=>flight=null);return flight;}
+  function flush(again=false){
+    if(flight){if(again===true)syncAgain=true;return flight;}
+    flight=sendPending().catch(()=>{writeError=true;status();}).finally(()=>{
+      flight=null;if(syncAgain){syncAgain=false;flush();}
+    });return flight;
+  }
+  async function wake(){
+    await ready;if(!navigator.onLine)return status();
+    try{
+      for(const row of await all())if(row.status==='pending'&&row.next_at>Date.now()){row.next_at=0;await put(row);}
+      return flush(true);
+    }catch{writeError=true;await status();}
+  }
   function beginUnit(unit){return {event_id:crypto.randomUUID(),attempt_id:crypto.randomUUID(),lesson_id:unit,xp_epoch:connection?.xp_epoch||null};}
   async function completeUnit(attempt,evidence){
     if(!attempt||!evidence.length)return;
@@ -75,7 +87,7 @@
         hints:evidence.reduce((n,x)=>n+(x.hints||0),0),completed:true,active_seconds:null}};
     try{
       if(!await local('events','readonly',s=>s.get(attempt.event_id)))await put({event_id:attempt.event_id,event:attempt.event,status:'pending',retries:0,next_at:0,error:null});
-      writeError=false;await status();flush();
+      writeError=false;await status();flush(true);
     }catch{writeError=true;await status();throw Error('Ergebnis noch nicht sicher gespeichert. Bitte erneut versuchen.');}
   }
   function proof(question,correct,hints=0){return {question_id:question,variant_id:'v1',choice_id:correct?0:1,hints};}
@@ -112,7 +124,7 @@
   }
   async function init(){
     panel=document.createElement('aside');panel.className='family-learning-panel';panel.style.cssText='max-width:970px;margin:12px auto;padding:16px;border:1px solid #718b8a;border-radius:14px;background:#edf3e8;color:#16383a;font:16px/1.5 system-ui';
-    panel.innerHTML='<strong></strong><p data-status role="status" aria-live="polite"></p><p data-xp></p><button type="button" data-sync>Jetzt synchronisieren</button> <details><summary>Familienprofil verbinden · für Eltern</summary><p>Verwende den einmaligen Code aus der Elternseite. Der Code gilt nur für dieses Kind und dieses Fach.</p><form><label>Verbindungscode <input name="code" required autocomplete="off" autocapitalize="off" spellcheck="false"></label> <button>Verbinden</button></form><p data-error role="alert"></p><p>Ergebnisse bleiben auch offline auf diesem Gerät. Vor dem Löschen von Browserdaten bitte synchronisieren.</p><button type="button" data-export>Ergebnisse und Lernstand sichern</button></details>';
+    panel.innerHTML='<strong></strong><p data-auto>Automatische Synchronisierung: Ergebnisse werden nach jeder abgeschlossenen Lektion selbstständig gesendet. Offline bleiben sie gespeichert und werden beim nächsten Öffnen mit Internet übertragen. Du musst nichts drücken.</p><p data-status role="status" aria-live="polite"></p><p data-xp></p><details><summary>Familienprofil verbinden · für Eltern</summary><p>Verwende den einmaligen Code aus der Elternseite. Der Code gilt nur für dieses Kind und dieses Fach.</p><form><label>Verbindungscode <input name="code" required autocomplete="off" autocapitalize="off" spellcheck="false"></label> <button>Verbinden</button></form><p data-error role="alert"></p><p>Ergebnisse bleiben auch offline auf diesem Gerät. Vor dem Löschen von Browserdaten bitte die automatische Übertragung abwarten.</p><button type="button" data-sync>Übertragung erneut versuchen · für Eltern</button> <button type="button" data-export>Ergebnisse und Lernstand sichern</button></details>';
     panel.querySelector('strong').textContent='Familienprofil: '+c.child_name+' · '+c.name;
     (document.querySelector('main')||document.body).prepend(panel);notice=panel.querySelector('[data-status]');
     for(const registration of masteryRegistrations)renderMastery(registration);
@@ -130,8 +142,9 @@
       const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot)],{type:'application/json'})),a=document.createElement('a');
       a.href=url;a.download=c.app_id+'-sicherung.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     };
-    await ready;await refresh();await status();flush();setInterval(flush,15000);
-    addEventListener('online',flush);document.addEventListener('visibilitychange',()=>{if(!document.hidden)flush();});
+    await ready;await status();wake();setInterval(flush,15000);
+    addEventListener('online',wake);addEventListener('pageshow',wake);addEventListener('focus',wake);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake();});
   }
   window.FamilyLearning={ready,beginUnit,completeUnit,record,proof,flush,requireMastery,addMastery};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
